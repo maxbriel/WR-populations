@@ -36,7 +36,7 @@ The large data files in `data/` and `population_synthesis/` are available on Zen
 ## Pipeline to reproduce
 
 1. Run popsynth on HPC with `runs/2026_08_14/WR_run.ini`
-2. `calculate_model_weights.py` → stores `extended_IMF` model weights (population params hardcoded in script).
+2. `calculate_model_weights.py` → stores `extended_IMF` model weights (population params hardcoded in script). `calculate_model_weights_P10000d.py` → stores `extended_IMF_P10000d` model weights for Z☉ only (flat in log P over 0.75–10,000 d).
 3. `extract_WR_optical_depth.py` → `data/optical_depth/WR_phases_Z*_Zsun.pkl` (per-binary DataFrames with `weight` = Δt, `model_weight`, `optical_depth`).
 4. Run the `figure_scripts/*.ipynb` notebooks. They also read the `interp_class_*` columns from the `oneline` table of the `.h5` files to split WR stars by formation channel.
 

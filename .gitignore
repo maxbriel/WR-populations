@@ -6,3 +6,4 @@ __pycache__
 env/
 *.egg-info/
 HPC_high_detail_grids/MESA_reruns/
+statistics/model_cache/
