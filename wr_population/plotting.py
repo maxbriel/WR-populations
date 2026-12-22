@@ -10,6 +10,10 @@ def use_posydon_style():
     import posydon
     plt.style.use(str(Path(posydon.__file__).parent / 'visualization' / 'posydon.mplstyle'))
 
+# evolution figures: WR phase drawn around a star's line, He core line
+WR_HIGHLIGHT = dict(color='#e9b949', alpha=0.45, lw=5, solid_capstyle='butt')
+CORE_STYLE = dict(lw=0.9, ls=(0, (4, 1.5)))
+
 # colours per metallicity (in units of Zsun)
 METALLICITY_COLOURS = {0.0001: '#1f4e79',
                        0.001: '#2e75b6',

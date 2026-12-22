@@ -1,0 +1,148 @@
+"""Evolution of the Case A/B example models (MESA reruns) compared with the original grid run.
+
+Each figure shows the donor only, one column per metallicity; rows: mass and He core, radius and
+orbital separation, wind optical depth, surface hydrogen. Colour marks the variation; the He core is dashed.
+Style follows Case_A_WR_evolution_Zsun_045Zsun_01Zsun. Each model's WR
+phase (classify_WR, tau > 1.5, not during RLOF) is highlighted in yellow around its lines.
+
+Figures made:
+  Case_B_semiconvection_evolution   alpha_sc = 0.1 (grid), 1, 10, 100
+  Case_{A,B}_winds_evolution        grid vs Sander & Vink (2020) and X_H switch at 0.6, 0.2, 0
+  Case_B_contact_vs_Kolb_evolution  grid (contact -> Kolb at TAMS) vs contact throughout
+
+Usage: python mesa_reruns_evolution.py [semiconvection winds_A winds_B contact]   (default: all)
+"""
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+from cmap import Colormap
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+
+from wr_population.mesa import add_wind_columns, load_run, wr_duration
+from wr_population.paths import FIGURE_DIR
+from wr_population.plotting import CORE_STYLE, WR_HIGHLIGHT, use_posydon_style
+
+Z_LABELS = {1.0: r'$Z_\odot$', 0.45: r'$0.45\,Z_\odot$ (LMC)', 0.1: r'$0.1\,Z_\odot$'}
+AGE_MIN = {'A': 4.0, 'B': 4.5}  # Myr; mass transfer starts at 4.3-4.6 (A) and 4.7-4.8 (B) Myr
+LW = 1.5
+TAU_WR = 1.5  # optical depth threshold of classify_WR
+SEPARATION_STYLE = dict(lw=0.9, alpha=0.5)
+AA_FULL_WIDTH = 180 / 25.4  # inch; full text width of A&A
+TOL = Colormap('tol:vibrant')(np.linspace(0, 1, 7))  # as in Case_A_SMT_example_models.ipynb
+
+
+def plot_evolution(case, variations, colours, metallicities=(1.0, 0.45, 0.1), name=None,
+                   model_legend=((3, -1), {})):
+    """Donor mass + He core, radius + separation, wind optical depth and surface hydrogen, one
+    column per metallicity, at full A&A width. Style of Case_A_WR_evolution_Zsun_045Zsun_01Zsun.
+
+    variations: dict {run folder name: legend label}; the RLOF phase of the first is shaded.
+    colours: one colour per variation.
+    model_legend: (row, column) of the panel with the variations legend, and legend options.
+    """
+    runs = {(Z, v): add_wind_columns(load_run(Z, case, v)) for Z in metallicities for v in variations}
+    reference = next(iter(variations))
+    fig, axes = plt.subplots(4, len(metallicities), figsize=(AA_FULL_WIDTH, 4.3), sharex=True,
+                             sharey='row', squeeze=False)
+    fig.subplots_adjust(left=0.085, right=0.99, top=0.985, bottom=0.095, hspace=0.06, wspace=0.04)
+
+    for j, Z in enumerate(metallicities):
+        ax_m, ax_r, ax_t, ax_x = axes[:, j]
+        for k, v in enumerate(variations):
+            r = runs[(Z, v)]
+            age = r['age'] / 1e6
+            core = r['S1_he_core_mass']  # 0 before a core exists, so it rises from the bottom
+            separation = r['binary_separation']
+            for ax, y, style in ((ax_m, core, CORE_STYLE), (ax_r, separation, SEPARATION_STYLE)):
+                ax.plot(age, y, color=colours[k], **style)
+            for ax, y in ((ax_m, r['star_1_mass']), (ax_r, 10**r['S1_log_R']), (ax_t, r['S1_tau']),
+                          (ax_x, r['S1_surface_h1'])):
+                ax.plot(age, y, color=colours[k], lw=LW)
+                ax.plot(age, y.where(r['S1_WR']), zorder=1, **WR_HIGHLIGHT)
+        r = runs[(Z, reference)]
+        for ax in axes[:, j]:
+            ax.fill_between(r['age'] / 1e6, 0, 1, where=r['rl_relative_overflow_1'] > -0.01,
+                            transform=ax.get_xaxis_transform(), color=TOL[2], alpha=0.3,
+                            edgecolor=None, zorder=0)
+        ax_t.axhline(TAU_WR, color='k', lw=0.6, ls=':', zorder=1)
+        ax_m.text(0.97, 0.78, Z_LABELS[Z].replace(' (LMC)', ''), transform=ax_m.transAxes, ha='right')
+        ax_x.set_xlabel('Time [Myr]')
+
+    axes[0, 0].set_xlim(AGE_MIN[case], 5.25)
+    axes[0, 0].set_ylim(10, 50)
+    axes[1, 0].set_yscale('log')
+    axes[2, 0].set_yscale('log')
+    axes[2, 0].set_ylim(1e-3, 1e2)
+    axes[3, 0].set_ylim(0, 0.8)
+    for ax, label in zip(axes[:, 0], (r'Mass [$M_\odot$]', r'$R,\ a$ [$R_\odot$]', r'$\tau$', r'$\mathrm{X}_H$')):
+        ax.set_ylabel(label)
+    fig.align_ylabels(axes[:, 0])
+
+    def legend(ax, handles, **kwargs):
+        ax.legend(handles=handles, **{**dict(loc='lower left', fontsize=7, handlelength=2.0,
+                                             labelspacing=0.25, handletextpad=0.5, borderaxespad=0.3), **kwargs})
+
+    main, core, sep = (dict(color='k', **style) for style in (dict(lw=LW), CORE_STYLE, SEPARATION_STYLE))
+    legend(axes[0, -1], [Line2D([], [], label=r'$M_1$', **main),
+                         Line2D([], [], label=r'$M_{1,\mathrm{He\, core}}$', **core)])
+    legend(axes[1, -1], [Line2D([], [], label=r'$R_1$', **main), Line2D([], [], label=r'$a$', **sep)])
+    legend(axes[3, -2], [Line2D([], [], label='WR phase', **WR_HIGHLIGHT),
+                         Patch(color=TOL[2], alpha=0.3, lw=0, label='RLOF')])
+    panel, options = model_legend
+    legend(axes[panel], [Line2D([], [], lw=LW, label=label, color=color)
+                         for label, color in zip(variations.values(), colours)], **options)
+    if name:
+        with plt.rc_context({'savefig.bbox': 'standard'}):  # no tight bbox: keeps the exact A&A width
+            for ext in ('pdf', 'png'):
+                fig.savefig(FIGURE_DIR / ext / f'{name}.{ext}', dpi=300)
+    return fig, runs
+
+
+def wr_table(runs):
+    """Print the donor's WR duration (total and per sub-type) in kyr."""
+    print(f"{'Z':5s} {'run':9s} |   WR   WNL   WNE    WC  [kyr]")
+    for (Z, v), r in runs.items():
+        d = [wr_duration(r, 1, t) / 1e3 for t in ('WR', 'WNL', 'WNE', 'WC')]
+        print(f"{Z:<5} {v:9s} | {d[0]:5.0f} {d[1]:5.0f} {d[2]:5.0f} {d[3]:5.0f}")
+
+
+def hydrogen_table(runs, variations):
+    """Print the donor's envelope and hydrogen mass after its last RLOF and at the end of the run."""
+    print(f"{'Z':5s} {'run':9s} | after RLOF: M_env  M_H   X_s | end: M1     M_env  M_H   X_s")
+    for (Z, v), r in runs.items():
+        rows = []
+        rlof = np.where(r['rl_relative_overflow_1'] > 0)[0]
+        for k in (min(rlof[-1] + 1, len(r) - 1), len(r) - 1):
+            env = r['star_1_mass'][k] - r['S1_he_core_mass'][k]
+            rows.append((r['star_1_mass'][k], env, r['S1_total_mass_h1'][k], r['S1_surface_h1'][k]))
+        (_, e0, h0, x0), (m1, e1, h1, x1) = rows
+        print(f"{Z:<5} {v:9s} |        {e0:5.2f} {h0:5.2f} {x0:5.2f} |      {m1:6.2f} {e1:5.2f} {h1:5.2f} {x1:5.2f}")
+
+
+if __name__ == '__main__':
+    use_posydon_style()
+    todo = sys.argv[1:] or ['semiconvection', 'winds_A', 'winds_B', 'contact']
+    semiconvection = {'original': r'$\alpha_\mathrm{sc}=0.1$', 'asc1': r'$\alpha_\mathrm{sc}=1$',
+                      'asc10': r'$\alpha_\mathrm{sc}=10$', 'asc100': r'$\alpha_\mathrm{sc}=100$'}
+    if 'semiconvection' in todo:
+        _, runs = plot_evolution('B', semiconvection, [TOL[0], TOL[1], TOL[5], 'k'],
+                                 name='Case_B_semiconvection_evolution')
+        print('--- Case B semi-convection'); wr_table(runs)
+
+    winds = {'original': r'N\&L, $X_\mathrm{H}<0.4$', 'SV2020': r'S\&V20, $X_\mathrm{H}<0.4$',
+             'XH0.6': r'N\&L, $X_\mathrm{H}<0.6$', 'XH0.2': r'N\&L, $X_\mathrm{H}<0.2$',
+             'XH0': r'N\&L, $X_\mathrm{H}\leq0$'}
+    for case in [c for c in 'AB' if f'winds_{c}' in todo]:
+        _, runs = plot_evolution(case, winds, [TOL[0], TOL[5], TOL[1], 'k', '0.55'], name=f'Case_{case}_winds_evolution',
+                                 model_legend=((2, 0), dict(ncol=2, fontsize=6, columnspacing=0.6,
+                                                            labelspacing=0.1, borderaxespad=0.1)))
+        print(f'--- Case {case} winds'); hydrogen_table(runs, winds); wr_table(runs)
+
+    mt = {'original': 'Kolb after TAMS (grid)', 'contact': 'contact throughout'}
+    if 'contact' in todo:
+        _, runs = plot_evolution('B', mt, [TOL[0], TOL[5]], metallicities=(0.45, 0.1),
+                                 name='Case_B_contact_vs_Kolb_evolution',
+                                 model_legend=((2, 0), dict(loc='lower right')))
+        print('--- Case B contact vs Kolb'); hydrogen_table(runs, mt); wr_table(runs)

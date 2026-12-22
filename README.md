@@ -19,7 +19,7 @@ python -m ipykernel install --user --name wr_population --display-name "Python (
 
 `PATH_TO_POSYDON` points to the `site-packages` folder of `./env`, where conda installed POSYDON.
 
-`PATH_TO_POSYDON_DATA` must be an existing directory, but it can be empty. Only the Case A/B notebooks (`Case_A_SMT_example_models.ipynb`, `Case_B_SMT_example_models.ipynb`) need POSYDON data: the v2 HMS-HMS grids in `<POSYDON data>/POSYDON_data/HMS-HMS/`.
+`PATH_TO_POSYDON_DATA` must be an existing directory, but it can be empty. The Case A/B notebooks (`Case_A_SMT_example_models.ipynb`, `Case_B_SMT_example_models.ipynb`) read the full-resolution MESA histories in `HPC_high_detail_grids/MESA_reruns/<model>/original/` (git-ignored).
 
 All notebooks use the `wr_population` kernel and import from the `wr_population` package, so they run from any folder.
 

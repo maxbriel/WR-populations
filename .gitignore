@@ -5,3 +5,4 @@ WR_population.code-workspace
 __pycache__
 env/
 *.egg-info/
+HPC_high_detail_grids/MESA_reruns/

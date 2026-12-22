@@ -27,3 +27,6 @@ def WR_phases_file(metallicity, data_dir=OPTICAL_DEPTH_DIR):
     """Path to the extracted WR-phase pickle of one metallicity."""
     from posydon.utils.common_functions import convert_metallicity_to_string
     return Path(data_dir) / f'WR_phases_Z{convert_metallicity_to_string(metallicity)}_Zsun.pkl'
+
+# MESA reruns of the Case A/B example models (downloaded from yggdrasil; git-ignored)
+MESA_RERUNS_DIR = REPO_ROOT / 'HPC_high_detail_grids' / 'MESA_reruns'
