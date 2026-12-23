@@ -15,7 +15,7 @@ import numpy as np
 from cmap import Colormap
 from matplotlib.lines import Line2D
 
-from wr_population.paths import DATA_DIR, FIGURE_DIR
+from wr_population.paths import DATA_DIR, EXTRA_FIGURE_DIR
 from wr_population.plotting import use_posydon_style
 
 use_posydon_style()
@@ -58,4 +58,4 @@ axes[0].legend(handles=[Line2D([], [], color=COLOR['A'], marker='o', ls='none', 
                                label='Example models')], loc='upper left')
 plt.subplots_adjust(wspace=0.05)
 for ext in ('pdf', 'png'):
-    plt.savefig(FIGURE_DIR / ext / f'RL_vs_MH_detachment.{ext}', dpi=300, bbox_inches='tight')
+    plt.savefig(EXTRA_FIGURE_DIR / ext / f'RL_vs_MH_detachment.{ext}', dpi=300, bbox_inches='tight')

@@ -23,7 +23,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from wr_population.mesa import add_wind_columns, load_run
-from wr_population.paths import FIGURE_DIR, MESA_RERUNS_DIR
+from wr_population.paths import EXTRA_FIGURE_DIR, MESA_RERUNS_DIR
 from wr_population.plotting import WR_HIGHLIGHT, use_posydon_style
 
 use_posydon_style()
@@ -96,7 +96,7 @@ def plot_figure(rows, name, xlim, ylim, height, top, reference=False):
     fig.legend(handles=handles, loc='upper center', ncol=len(handles), bbox_to_anchor=(0.53, 1.0),
                columnspacing=1.0 if reference else 1.5, handlelength=1.4, fontsize=6.5 if reference else 8)
     for ext in ('pdf', 'png'):
-        fig.savefig(FIGURE_DIR / ext / f'{name}.{ext}', dpi=300)
+        fig.savefig(EXTRA_FIGURE_DIR / ext / f'{name}.{ext}', dpi=300)
     plt.close(fig)
 
 

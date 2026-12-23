@@ -11,7 +11,8 @@ RUNS_DIR = REPO_ROOT / 'population_synthesis' / 'runs'
 POPULATION_RUN_DIR = RUNS_DIR / '2026_08_14'
 
 FIGURE_DIR = REPO_ROOT / 'figure_scripts' / 'figures'
-EXTRA_FIGURE_DIR = REPO_ROOT / 'figure_scripts' / 'extra_figures'
+# figures that are not in the paper
+EXTRA_FIGURE_DIR = REPO_ROOT / 'figure_scripts' / 'not_in_paper' / 'extra_figures'
 
 # metallicities of the population runs, in units of Zsun
 METALLICITIES = [0.01, 0.1, 0.2, 0.45, 1.0]

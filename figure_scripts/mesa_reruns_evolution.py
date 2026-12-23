@@ -19,7 +19,9 @@ Figures made:
   Case_B_contact_vs_Kolb_evolution  grid (contact -> Kolb at TAMS) vs contact throughout
                                     (mass and radius rows only, single A&A column)
 
-Usage: python mesa_reruns_evolution.py [semiconvection winds_A winds_B winds_AB MS_winds MS_winds_postMS contact]   (default: all)
+Usage: python mesa_reruns_evolution.py [semiconvection winds_A winds_B winds_AB stacked MS_winds MS_winds_postMS contact]
+(default: the figures in the paper; add stacked to winds_AB for the version above each other).
+Figures that are not in the paper are saved in not_in_paper/extra_figures.
 """
 import sys
 
@@ -31,7 +33,7 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import MultipleLocator
 
 from wr_population.mesa import add_wind_columns, load_run, wr_duration
-from wr_population.paths import FIGURE_DIR
+from wr_population.paths import EXTRA_FIGURE_DIR, FIGURE_DIR
 from wr_population.plotting import CORE_STYLE, WR_HIGHLIGHT, use_posydon_style
 
 Z_LABELS = {1.0: r'$Z_\odot$', 0.45: r'$0.45\,Z_\odot$ (LMC)', 0.1: r'$0.1\,Z_\odot$'}
@@ -42,6 +44,14 @@ SEPARATION_STYLE = dict(lw=0.9, alpha=0.5)
 AA_FULL_WIDTH = 180 / 25.4  # inch; full text width of A&A
 AA_COLUMN_WIDTH = 88 / 25.4  # inch; single column of A&A
 TOL = Colormap('tol:vibrant')(np.linspace(0, 1, 7))  # as in Case_A_SMT_example_models.ipynb
+
+PAPER_FIGURES = ('Case_B_semiconvection_evolution', 'Case_AB_winds_evolution',
+                 'Case_B_MS_winds_postMS_evolution', 'Case_B_contact_vs_Kolb_evolution')
+
+
+def figure_dir(name):
+    """Folder of a figure: the paper figures, or the ones that are not in the paper."""
+    return FIGURE_DIR if name in PAPER_FIGURES else EXTRA_FIGURE_DIR
 
 
 def plot_evolution(case, variations, colours, metallicities=(1.0, 0.45, 0.1), name=None,
@@ -123,7 +133,7 @@ def plot_evolution(case, variations, colours, metallicities=(1.0, 0.45, 0.1), na
     if name:
         with plt.rc_context({'savefig.bbox': 'standard'}):  # no tight bbox: keeps the exact A&A width
             for ext in ('pdf', 'png'):
-                fig.savefig(FIGURE_DIR / ext / f'{name}.{ext}', dpi=300)
+                fig.savefig(figure_dir(name) / ext / f'{name}.{ext}', dpi=300)
     return fig, runs
 
 
@@ -227,7 +237,7 @@ def plot_winds_combined(variations, styles, side_by_side=True, xlim=(4.66, 5.26)
                   **(legend_options or {})})
     with plt.rc_context({'savefig.bbox': 'standard'}):  # no tight bbox: keeps the exact A&A width
         for ext in ('pdf', 'png'):
-            fig.savefig(FIGURE_DIR / ext / f'{name}.{ext}', dpi=300)
+            fig.savefig(figure_dir(name) / ext / f'{name}.{ext}', dpi=300)
     return fig
 
 
@@ -266,7 +276,7 @@ def hydrogen_table(runs, variations):
 
 if __name__ == '__main__':
     use_posydon_style()
-    todo = sys.argv[1:] or ['semiconvection', 'winds_A', 'winds_B', 'winds_AB', 'MS_winds', 'MS_winds_postMS', 'contact']
+    todo = sys.argv[1:] or ['semiconvection', 'winds_AB', 'MS_winds_postMS', 'contact']
     # line styles and legend of the single-column figures made with plot_winds_combined
     single_column_styles = [dict(color=TOL[0], lw=2), dict(color='0.55', lw=1.2),
                             dict(color=TOL[1], ls=(0, (3, 1.5)), lw=1), dict(color=TOL[5], lw=1.2),
@@ -299,7 +309,8 @@ if __name__ == '__main__':
         styles = [dict(color=TOL[0], lw=2.2), dict(color=TOL[5]), dict(color=TOL[1], ls=(0, (3, 1.5)), lw=1.2),
                   dict(color='0.35')]
         plot_winds_combined(models, styles)
-        plot_winds_combined(models, styles, side_by_side=False, name='Case_AB_winds_evolution_stacked')
+        if 'stacked' in todo:
+            plot_winds_combined(models, styles, side_by_side=False, name='Case_AB_winds_evolution_stacked')
 
     ms_winds = {'original': 'Vink+01', 'MSVink0.33': r'Vink+01 $/\,3$', 'MSVS21': r'V\&S21',
                 'MSKrticka25': r'Krti\v{c}ka+25', 'MSBjorklund23': r'Bj\"orklund+23'}

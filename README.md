@@ -28,8 +28,32 @@ All notebooks use the `wr_population` kernel and import from the `wr_population`
 - `wr_population/` — shared Python code used by the notebooks and scripts
 - `population_synthesis/` — POSYDON population run config (`WR_run.ini`), its output, and the post-processing scripts
 - `data/` — extracted WR phases from the population run and the observed WR catalogues
-- `figure_scripts/` — notebooks that make the paper figures
-- `HPC_high_detail_grids/` — Case A/B example figures from the high-resolution POSYDON grids
+- `figure_scripts/` — notebooks and scripts that make the paper figures, saved in `figures/pdf` and `figures/png`
+  - `not_in_paper/` — figures and scripts that are not in the paper: `P10000d/` (initial periods up to 10,000 d), `extra_figures/` (presentations and variants), and two standalone scripts
+- `statistics/` — comparison of the model and observed period distributions
+- `HPC_high_detail_grids/` — analysis of the Case A/B example models from the high-resolution POSYDON grids
+  - `MESA_reruns/` — MESA reruns of the example models with other physics (git-ignored)
+  - `mesa_setup/` — script that sets up part of these reruns
+
+## Paper figures
+
+All in `figure_scripts/` unless another folder is given.
+
+| Figure file | Made by |
+| ----------- | ------- |
+| `observed_period_distributions` | `observations_summary.ipynb` |
+| `MW_WR_period_distributions_MT` | `MW_formation_channels.ipynb` |
+| `metallicity_dependence`, `metallicity_dependence_Sana12`, `metallicity_dependence_lower_optical_depth` | `metallicity_dependence.ipynb` |
+| `SMC_LMC_WR_period_distributions_MT` | `SMC_LMC_formation_channels.ipynb` |
+| `relative_contributions` | `relative_contributions.ipynb` |
+| `Case_A_WR_evolution_Zsun_045Zsun_01Zsun` | `Case_A_SMT_example_models.ipynb` |
+| `Case_B_WR_evolution_Zsun_045Zsun_01Zsun` | `Case_B_SMT_example_models.ipynb` |
+| `period_order_statistics_all`, `period_order_statistics_interacting` | `statistics/period_statistics.ipynb` |
+| `Case_B_MS_winds_postMS_evolution`, `Case_AB_winds_evolution`, `Case_B_semiconvection_evolution`, `Case_B_contact_vs_Kolb_evolution` | `mesa_reruns_evolution.py` |
+| `HR_diagrams` | `HR_diagrams.ipynb` |
+| `MW_other_selection_criteria` | `WR_selection.ipynb` |
+| `SMC_luminosity_selection` | `SMC_luminosity_selection.py` |
+| `HR_0.1Zsun_model` | `HPC_high_detail_grids/Case_A_and_B_example_models.ipynb` (needs the grids on Yggdrasil) |
 
 The large data files in `data/` and `population_synthesis/` are available on Zenodo.
 
