@@ -8,10 +8,14 @@ phase (classify_WR, tau > 1.5, not during RLOF) is highlighted in yellow around 
 Figures made:
   Case_B_semiconvection_evolution   alpha_sc = 0.1 (grid), 1, 10, 100
   Case_{A,B}_winds_evolution        grid vs Sander & Vink (2020) and X_H switch at 0.6, 0.2, 0
+  Case_AB_winds_evolution           both cases in one figure for the paper: mass, optical depth and
+                                    surface hydrogen after the main sequence; no X_H <= 0 run, which
+                                    gives the same result as X_H < 0.2. Case A and B side by side,
+                                    or above each other in the version ending on _stacked
   Case_B_contact_vs_Kolb_evolution  grid (contact -> Kolb at TAMS) vs contact throughout
                                     (mass and radius rows only, single A&A column)
 
-Usage: python mesa_reruns_evolution.py [semiconvection winds_A winds_B contact]   (default: all)
+Usage: python mesa_reruns_evolution.py [semiconvection winds_A winds_B winds_AB contact]   (default: all)
 """
 import sys
 
@@ -116,6 +120,82 @@ def plot_evolution(case, variations, colours, metallicities=(1.0, 0.45, 0.1), na
     return fig, runs
 
 
+def plot_winds_combined(variations, styles, side_by_side=True, xlim=(4.66, 5.26),
+                        metallicities=(1.0, 0.45, 0.1), name='Case_AB_winds_evolution'):
+    """Case A and Case B: donor mass + He core, wind optical depth and surface hydrogen.
+
+    variations: dict {run folder name: legend label}; the RLOF phase of the first is shaded.
+    styles: one dict of line options per variation.
+    side_by_side: Case A left and Case B right (3 x 6 panels), else Case A above Case B (6 x 3).
+    """
+    n = len(metallicities)
+    fig = plt.figure(figsize=(AA_FULL_WIDTH, 3.45 if side_by_side else 5.6))
+    if side_by_side:
+        blocks = fig.add_gridspec(1, 2, left=0.072, right=0.995, top=0.94, bottom=0.175, wspace=0.03)
+    else:
+        blocks = fig.add_gridspec(2, 1, left=0.085, right=0.99, top=0.99, bottom=0.105, hspace=0.07)
+    axes = {}
+    for b, case in enumerate('AB'):
+        grid = blocks[b].subgridspec(3, n, hspace=0.06, wspace=0.06 if side_by_side else 0.04)
+        for i in range(3):
+            for j in range(n):
+                axes[case, i, j] = fig.add_subplot(grid[i, j], sharex=axes.get(('A', 0, 0)),
+                                                   sharey=axes.get(('A', i, 0)))
+    for case in 'AB':
+        for j, Z in enumerate(metallicities):
+            ax_m, ax_tau, ax_h = panels = [axes[case, i, j] for i in range(3)]
+            for k, (v, style) in enumerate(zip(variations, styles)):
+                run = add_wind_columns(load_run(Z, case, v))
+                age = run['age'] / 1e6
+                ax_m.plot(age, run['S1_he_core_mass'], color=style['color'], **CORE_STYLE)
+                for ax, y in zip(panels, (run['star_1_mass'], run['S1_tau'], run['S1_surface_h1'])):
+                    ax.plot(age, y, zorder=2 + 0.1 * k, **{'lw': LW, **style})
+                    ax.plot(age, y.where(run['S1_WR']), zorder=1, **WR_HIGHLIGHT)
+                if k == 0:
+                    for ax in panels:
+                        ax.fill_between(age, 0, 1, where=run['rl_relative_overflow_1'] > -0.01,
+                                        transform=ax.get_xaxis_transform(), color=TOL[2], alpha=0.3,
+                                        edgecolor=None, zorder=0)
+            ax_tau.axhline(TAU_WR, color='k', lw=0.6, ls=':', zorder=1)
+            Z_label = Z_LABELS[Z].replace(' (LMC)', '')
+            ax_m.text(0.96, 0.8, Z_label if side_by_side else f'Case-{case}, {Z_label}',
+                      transform=ax_m.transAxes, ha='right', fontsize=8)
+        if side_by_side:
+            axes[case, 0, n // 2].set_title(f'Case-{case}', fontsize=9, pad=3)
+    first = axes['A', 0, 0]
+    first.set_xlim(*xlim)
+    first.xaxis.set_major_locator(MultipleLocator(0.2))
+    first.set_ylim(10, 45)
+    axes['A', 1, 0].set_yscale('log')
+    axes['A', 1, 0].set_ylim(4e-3, 3e2)
+    axes['A', 1, 0].set_yticks([1e-2, 1e0, 1e2])
+    first.set_yticks([10, 20, 30, 40])
+    axes['A', 2, 0].set_ylim(0, 0.8)
+    axes['A', 2, 0].set_yticks([0, 0.2, 0.4, 0.6])
+    for (case, i, j), ax in axes.items():
+        left = j == 0 and (case == 'A' or not side_by_side)
+        bottom = i == 2 and (case == 'B' or side_by_side)
+        ax.tick_params(labelbottom=bottom, labelleft=left)
+        if side_by_side:
+            ax.tick_params(labelsize=7)
+        if left:
+            ax.set_ylabel((r'Mass [$M_\odot$]', r'$\tau$', r'$\mathrm{X}_H$')[i], fontsize=9 if side_by_side else None)
+        if bottom:
+            ax.set_xlabel('Time [Myr]', fontsize=8 if side_by_side else None)
+    fig.align_ylabels([ax for (case, i, j), ax in axes.items() if j == 0 and (case == 'A' or not side_by_side)])
+
+    handles = [Line2D([], [], label=label, **{'lw': LW, **style}) for label, style in zip(variations.values(), styles)]
+    handles += [Line2D([], [], color='k', lw=LW, label=r'$M_1$'),
+                Line2D([], [], color='k', label=r'$M_{1,\mathrm{He\, core}}$', **CORE_STYLE),
+                Line2D([], [], label='WR phase', **WR_HIGHLIGHT), Patch(color=TOL[2], alpha=0.3, lw=0, label='RLOF')]
+    fig.legend(handles=handles, loc='lower center', ncol=len(handles), bbox_to_anchor=(0.5, 0.0), fontsize=6.5,
+               handlelength=1.4, columnspacing=0.8, handletextpad=0.4, borderaxespad=0.2)
+    with plt.rc_context({'savefig.bbox': 'standard'}):  # no tight bbox: keeps the exact A&A width
+        for ext in ('pdf', 'png'):
+            fig.savefig(FIGURE_DIR / ext / f'{name}.{ext}', dpi=300)
+    return fig
+
+
 def wr_table(runs):
     """Print the donor's WR duration (total and per sub-type) in kyr."""
     print(f"{'Z':5s} {'run':9s} |   WR   WNL   WNE    WC  [kyr]")
@@ -139,7 +219,7 @@ def hydrogen_table(runs, variations):
 
 if __name__ == '__main__':
     use_posydon_style()
-    todo = sys.argv[1:] or ['semiconvection', 'winds_A', 'winds_B', 'contact']
+    todo = sys.argv[1:] or ['semiconvection', 'winds_A', 'winds_B', 'winds_AB', 'contact']
     semiconvection = {'original': r'$\alpha_\mathrm{sc}=0.1$', 'asc1': r'$\alpha_\mathrm{sc}=1$',
                       'asc10': r'$\alpha_\mathrm{sc}=10$', 'asc100': r'$\alpha_\mathrm{sc}=100$'}
     if 'semiconvection' in todo:
@@ -155,6 +235,14 @@ if __name__ == '__main__':
                                  model_legend=((2, 0), dict(ncol=2, fontsize=6, columnspacing=0.6,
                                                             labelspacing=0.1, borderaxespad=0.1)))
         print(f'--- Case {case} winds'); hydrogen_table(runs, winds); wr_table(runs)
+
+    if 'winds_AB' in todo:
+        models = {v: winds[v] + (' (default)' if v == 'original' else '')
+                  for v in ('original', 'SV2020', 'XH0.6', 'XH0.2')}
+        styles = [dict(color=TOL[0], lw=2.2), dict(color=TOL[5]), dict(color=TOL[1], ls=(0, (3, 1.5)), lw=1.2),
+                  dict(color='0.35')]
+        plot_winds_combined(models, styles)
+        plot_winds_combined(models, styles, side_by_side=False, name='Case_AB_winds_evolution_stacked')
 
     mt = {'original': 'Kolb after TAMS (grid)', 'contact': 'contact throughout'}
     if 'contact' in todo:
