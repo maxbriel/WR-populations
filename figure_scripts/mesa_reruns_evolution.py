@@ -6,7 +6,8 @@ Style follows Case_A_WR_evolution_Zsun_045Zsun_01Zsun. Each model's WR
 phase (classify_WR, tau > 1.5, not during RLOF) is highlighted in yellow around its lines.
 
 Figures made:
-  Case_B_semiconvection_evolution   alpha_sc = 0.01, 0.1 (grid), 1, 10, 100
+  Case_B_semiconvection_evolution   alpha_sc = 0.01, 0.1 (grid), 1, 10, 100; mass, optical depth and
+                                    surface hydrogen (single A&A column)
   Case_{A,B}_winds_evolution        grid vs Sander & Vink (2020) and X_H switch at 0.6, 0.2, 0
   Case_AB_winds_evolution           both cases in one figure for the paper: mass, optical depth and
                                     surface hydrogen after the main sequence; no X_H <= 0 run, which
@@ -126,9 +127,9 @@ def plot_evolution(case, variations, colours, metallicities=(1.0, 0.45, 0.1), na
     return fig, runs
 
 
-def wind_flicker(run, min_flips=20, window=2e4):
+def wind_flicker(run, min_flips, window=2e4):
     """Steps where the donor's wind keeps jumping by more than a factor 2 (at least min_flips times in
-    `window` yr), e.g. the LBV wind turning on and off at the Humphreys-Davidson limit."""
+    `window` yr), e.g. the LBV wind at the Humphreys-Davidson limit or Vink+01 at a bistability jump."""
     age = run['age'].values
     detached = run['rl_relative_overflow_1'].values <= 0
     jump = np.abs(np.diff(run['lg_mstar_dot_1'].values, prepend=np.nan)) > np.log10(2)
@@ -140,7 +141,7 @@ def wind_flicker(run, min_flips=20, window=2e4):
 def plot_winds_combined(variations, styles, side_by_side=True, xlim=(4.66, 5.26),
                         metallicities=(1.0, 0.45, 0.1), name='Case_AB_winds_evolution',
                         blocks=(('Case-A', 'A', ''), ('Case-B', 'B', '')), rlof_label='RLOF', legend_options=None,
-                        thin_flicker=False):
+                        thin_flicker=None):
     """One or two blocks of panels: donor mass + He core, wind optical depth and surface hydrogen.
 
     variations: dict {run folder name: legend label}; the RLOF phase of the first is shaded.
@@ -151,7 +152,8 @@ def plot_winds_combined(variations, styles, side_by_side=True, xlim=(4.66, 5.26)
         of all variations but 'original'.
     rlof_label: legend label of the shaded RLOF phase.
     legend_options: replaces the default legend options.
-    thin_flicker: draw the optical depth thin and transparent where the wind flickers (wind_flicker).
+    thin_flicker: draw the optical depth thin and transparent where the wind flickers
+        (wind_flicker with this min_flips).
     """
     n = len(metallicities)
     single = len(blocks) == 1
@@ -178,7 +180,7 @@ def plot_winds_combined(variations, styles, side_by_side=True, xlim=(4.66, 5.26)
                 ax_m.plot(age, run['S1_he_core_mass'], color=style['color'], **CORE_STYLE)
                 for ax, y in zip(panels, (run['star_1_mass'], run['S1_tau'], run['S1_surface_h1'])):
                     line = {'zorder': 2 + 0.1 * k, 'lw': LW, **style}
-                    flicker = wind_flicker(run) if thin_flicker and ax is ax_tau else np.zeros(len(run), bool)
+                    flicker = wind_flicker(run, thin_flicker) if thin_flicker and ax is ax_tau else np.zeros(len(run), bool)
                     ax.plot(age, y.mask(flicker), **line)
                     if flicker.any():
                         ax.plot(age, y.where(flicker), **{**line, 'lw': 0.25, 'alpha': 0.35})
@@ -265,11 +267,21 @@ def hydrogen_table(runs, variations):
 if __name__ == '__main__':
     use_posydon_style()
     todo = sys.argv[1:] or ['semiconvection', 'winds_A', 'winds_B', 'winds_AB', 'MS_winds', 'MS_winds_postMS', 'contact']
+    # line styles and legend of the single-column figures made with plot_winds_combined
+    single_column_styles = [dict(color=TOL[0], lw=2), dict(color='0.55', lw=1.2),
+                            dict(color=TOL[1], ls=(0, (3, 1.5)), lw=1), dict(color=TOL[5], lw=1.2),
+                            dict(color='#117733', lw=1)]
+    single_column_legend = dict(ncol=3, fontsize=6.5, handlelength=1.6, columnspacing=1.2, labelspacing=0.3)
     semiconvection = {'asc0.01': r'$\alpha_\mathrm{sc}=0.01$', 'original': r'$\alpha_\mathrm{sc}=0.1$', 'asc1': r'$\alpha_\mathrm{sc}=1$',
                       'asc10': r'$\alpha_\mathrm{sc}=10$', 'asc100': r'$\alpha_\mathrm{sc}=100$'}
     if 'semiconvection' in todo:
-        _, runs = plot_evolution('B', semiconvection, ['0.55', TOL[0], TOL[1], TOL[5], 'k'],
-                                 name='Case_B_semiconvection_evolution')
+        # default first: its RLOF phase is shaded
+        models = {v: semiconvection[v] + (' (default)' if v == 'original' else '')
+                  for v in ('original', 'asc0.01', 'asc1', 'asc10', 'asc100')}
+        plot_winds_combined(models, single_column_styles, name='Case_B_semiconvection_evolution',
+                            blocks=(('Case-B', 'B', ''),), thin_flicker=4,
+                            legend_options=single_column_legend)
+        runs = {(Z, v): add_wind_columns(load_run(Z, 'B', v)) for Z in Z_LABELS for v in semiconvection}
         print('--- Case B semi-convection'); hydrogen_table(runs, semiconvection); wr_table(runs)
 
     winds = {'original': r'N\&L, $X_\mathrm{H}<0.4$', 'SV2020': r'S\&V20, $X_\mathrm{H}<0.4$',
@@ -302,13 +314,9 @@ if __name__ == '__main__':
 
     if 'MS_winds_postMS' in todo:
         models = {**ms_winds, 'original': 'Vink+01 (default)'}
-        plot_winds_combined(models, [dict(color=TOL[0], lw=2), dict(color='0.55', lw=1.2),
-                                     dict(color=TOL[1], ls=(0, (3, 1.5)), lw=1), dict(color=TOL[5], lw=1.2),
-                                     dict(color='#117733', lw=1)],
-                            name='Case_B_MS_winds_postMS_evolution', xlim=(4.54, 5.28),
-                            blocks=(('Case-B', 'B', '_postMS'),), thin_flicker=True, rlof_label='RLOF (default)',
-                            legend_options=dict(ncol=3, fontsize=6.5, handlelength=1.6, columnspacing=1.2,
-                                                labelspacing=0.3))
+        plot_winds_combined(models, single_column_styles, name='Case_B_MS_winds_postMS_evolution',
+                            xlim=(4.54, 5.28), blocks=(('Case-B', 'B', '_postMS'),), thin_flicker=20,
+                            rlof_label='RLOF (default)', legend_options=single_column_legend)
 
     mt = {'original': 'Kolb after TAMS (grid)', 'contact': 'contact throughout'}
     if 'contact' in todo:
